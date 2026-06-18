@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MagicBricks Bangalore Projects Map</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet MarkerCluster CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.0/dist/MarkerCluster.css" />
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.0/dist/MarkerCluster.Default.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f5f5;
+        }
+        
+        #container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        #map {
+            flex: 1;
+            z-index: 1;
+        }
+        
+        #sidebar {
+            width: 380px;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        
+        #sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+        }
+        
+        #sidebar-header h1 {
+            font-size: 1.4em;
+            margin-bottom: 5px;
+        }
+        
+        #sidebar-header p {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+        
+        #search-box {
+            padding: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        #search-box input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1em;
+            transition: border-color 0.3s;
+        }
+        
+        #search-box input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+        
+        #projects-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+        
+        .project-item {
+            padding: 12px;
+            margin: 8px 0;
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .project-item:hover {
+            background: #f0f0f0;
+            transform: translateX(5px);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .project-item.active {
+            background: #e8eaf6;
+            border-left-color: #764ba2;
+        }
+        
+        .project-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 4px;
+            font-size: 0.95em;
+        }
+        
+        .project-location {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 3px;
+        }
+        
+        .project-price {
+            font-size: 0.85em;
+            color: #764ba2;
+            font-weight: 500;
+        }
+        
+        #stats {
+            padding: 12px 15px;
+            background: #f5f5f5;
+            border-top: 1px solid #eee;
+            font-size: 0.9em;
+            color: #666;
+        }
+        
+        .leaflet-popup-content {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .popup-title {
+            font-weight: 600;
+            font-size: 1.1em;
+            color: #333;
+            margin-bottom: 8px;
+            border-bottom: 2px solid #667eea;
+            padding-bottom: 6px;
+        }
+        
+        .popup-detail {
+            margin: 6px 0;
+            font-size: 0.95em;
+            line-height: 1.4;
+        }
+        
+        .popup-label {
+            font-weight: 600;
+            color: #667eea;
+            display: inline-block;
+            width: 80px;
+        }
+        
+        .popup-value {
+            color: #333;
+        }
+        
+        .popup-link {
+            margin-top: 10px;
+            text-align: center;
+        }
+        
+        .popup-link a {
+            display: inline-block;
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-decoration: none;
+            border-radius: 4px;
+            font-weight: 600;
+            transition: transform 0.2s;
+        }
+        
+        .popup-link a:hover {
+            transform: scale(1.05);
+        }
+        
+        /* Responsive design */
+        @media (max-width: 768px) {
+            #container {
+                flex-direction: column;
+            }
+            
+            #sidebar {
+                width: 100%;
+                height: 40%;
+                box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+            }
+            
+            #sidebar-header h1 {
+                font-size: 1.2em;
+            }
+        }
+        
+        .info-box {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            line-height: 1.5;
+            color: #555;
+        }
+        
+        .hotspot-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <div id="map"></div>
+        
+        <div id="sidebar">
+            <div id="sidebar-header">
+                <h1>🏢 MagicBricks Bangalore</h1>
+                <p>Projects Map & Directory</p>
+            </div>
+            
+            <div id="search-box">
+                <input type="text" id="searchInput" placeholder="Search projects by name or area...">
+            </div>
+            
+            <div id="projects-list"></div>
+            
+            <div id="stats">
+                <strong id="projectCount">0</strong> projects loaded • 
+                Click a project to view details
+            </div>
+        </div>
+    </div>
+    
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet MarkerCluster JS -->
+    <script src="https://unpkg.com/leaflet.markercluster@1.5.0/dist/leaflet.markercluster.js"></script>
+    
+    <script>
+        // Global variables
+        let map;
+        let markers = [];
+        let markerClusterGroup;
+        let projectsData = [];
+        let projectMarkers = {}; // Map stable project key to marker
+        
+        // Initialize map
+        function initMap() {
+            // Bangalore center coordinates
+            const bangalore = [12.9716, 77.5946];
+            
+            map = L.map('map').setView(bangalore, 11);
+            
+            // Add tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '© OpenStreetMap contributors',
+                maxZoom: 19,
+                minZoom: 10
+            }).addTo(map);
+            
+            // Initialize marker cluster group
+            markerClusterGroup = L.markerClusterGroup({
+                maxClusterRadius: 50
+            });
+            map.addLayer(markerClusterGroup);
+        }
+        
+        // Parse CSV data
+        function parseCSV(csvText) {
+            const lines = csvText.trim().split(/\r?\n/);
+            const headers = parseCSVLine(lines[0]);
+            const data = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                const values = parseCSVLine(lines[i]);
+                
+                if (values.length === headers.length) {
+                    const obj = {};
+                    headers.forEach((header, index) => {
+                        obj[header.trim()] = values[index].trim();
+                    });
+                    data.push(obj);
+                }
+            }
+            
+            return data;
+        }
+
+        function parseCSVLine(line) {
+            const values = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let j = 0; j < line.length; j++) {
+                const char = line[j];
+                const next = line[j + 1];
+                if (char === '"' && inQuotes && next === '"') {
+                    current += '"';
+                    j++;
+                } else if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    values.push(current);
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            values.push(current);
+            return values;
+        }
+
+        function escapeHTML(value) {
+            return String(value || '').replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[char]));
+        }
+
+        function projectKey(project, index) {
+            return project.project_id || project.magicbricks_url || `${project.name}-${project.location}-${index}`;
+        }
+        
+        // Load CSV data
+        async function loadProjects() {
+            try {
+                const response = await fetch('projects.csv');
+                if (!response.ok) throw new Error('Failed to load projects.csv');
+                const csvText = await response.text();
+                projectsData = parseCSV(csvText);
+                console.log(`Loaded ${projectsData.length} projects`);
+                addProjectsToMap();
+                populateProjectsList();
+                updateStats();
+            } catch (error) {
+                console.error('Error loading projects:', error);
+                document.getElementById('projects-list').innerHTML = 
+                    '<div class="info-box" style="padding: 20px; text-align: center; color: #d32f2f;">' +
+                    '<strong>⚠ Error loading projects.csv</strong><br>' +
+                    'Make sure projects.csv is in the same directory as index.html' +
+                    '</div>';
+            }
+        }
+        
+        // Add projects to map as markers
+        function addProjectsToMap() {
+            projectMarkers = {};
+            markers = [];
+            
+            markerClusterGroup.clearLayers();
+            
+            projectsData.forEach((project, index) => {
+                const lat = parseFloat(project.latitude);
+                const lon = parseFloat(project.longitude);
+                
+                if (!isNaN(lat) && !isNaN(lon)) {
+                    const key = projectKey(project, index);
+                    const marker = L.marker([lat, lon], {
+                        title: project.name
+                    });
+                    
+                    // Create popup content
+                    const areaDetail = project.area ? `
+                        <div class="popup-detail">
+                            <span class="popup-label">📐 Area:</span>
+                            <span class="popup-value">${escapeHTML(project.area)}</span>
+                        </div>
+                    ` : '';
+                    const popupContent = `
+                        <div class="popup-title">${escapeHTML(project.name)}</div>
+                        <div class="popup-detail">
+                            <span class="popup-label">📍 Location:</span>
+                            <span class="popup-value">${escapeHTML(project.location)}</span>
+                        </div>
+                        <div class="popup-detail">
+                            <span class="popup-label">💰 Price:</span>
+                            <span class="popup-value">${escapeHTML(project.price)}</span>
+                        </div>
+                        ${areaDetail}
+                        <div class="popup-detail">
+                            <span class="popup-label">🏠 BHK:</span>
+                            <span class="popup-value">${escapeHTML(project.bhk)}</span>
+                        </div>
+                        <div class="popup-detail">
+                            <span class="popup-label">🏗️ Developer:</span>
+                            <span class="popup-value">${escapeHTML(project.developer)}</span>
+                        </div>
+                        <div class="popup-link">
+                            <a href="${escapeHTML(project.magicbricks_url)}" target="_blank" rel="noopener noreferrer">
+                                View on MagicBricks →
+                            </a>
+                        </div>
+                    `;
+                    
+                    marker.bindPopup(popupContent);
+                    
+                    // On marker click, highlight in sidebar
+                    marker.on('click', function() {
+                        highlightProjectInSidebar(key);
+                    });
+                    
+                    markerClusterGroup.addLayer(marker);
+                    projectMarkers[key] = marker;
+                    markers.push(marker);
+                }
+            });
+        }
+        
+        // Populate projects list in sidebar
+        function populateProjectsList() {
+            const list = document.getElementById('projects-list');
+            list.innerHTML = '';
+            
+            projectsData.forEach((project, index) => {
+                const key = projectKey(project, index);
+                const div = document.createElement('div');
+                div.className = 'project-item';
+                div.dataset.projectKey = key;
+                div.innerHTML = `
+                    <div class="project-name">${escapeHTML(project.name)}</div>
+                    <div class="project-location">📍 ${escapeHTML(project.location)}</div>
+                    <div class="project-price">${escapeHTML(project.price)}</div>
+                    ${project.area ? `<div class="project-location">📐 ${escapeHTML(project.area)}</div>` : ''}
+                `;
+                
+                div.addEventListener('click', () => {
+                    // Scroll to project (for sidebar)
+                    highlightProjectInSidebar(key);
+                    
+                    // Pan and zoom to marker
+                    const marker = projectMarkers[key];
+                    if (marker) {
+                        map.setView(marker.getLatLng(), 14);
+                        marker.openPopup();
+                    }
+                });
+                
+                list.appendChild(div);
+            });
+        }
+        
+        // Highlight project in sidebar
+        function highlightProjectInSidebar(key) {
+            document.querySelectorAll('.project-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            
+            const item = document.querySelector(`.project-item[data-project-key="${CSS.escape(key)}"]`);
+            if (item) {
+                item.classList.add('active');
+                item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+        
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const searchTerm = e.target.value.toLowerCase();
+            const projectItems = document.querySelectorAll('.project-item');
+            let visibleCount = 0;
+            
+            projectItems.forEach(item => {
+                const text = item.textContent.toLowerCase();
+                if (text.includes(searchTerm)) {
+                    item.style.display = 'block';
+                    visibleCount++;
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+            
+            document.getElementById('stats').textContent = 
+                `${visibleCount} of ${projectsData.length} projects shown`;
+        });
+        
+        // Update statistics
+        function updateStats() {
+            document.getElementById('projectCount').textContent = projectsData.length;
+        }
+        
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            loadProjects();
+        });
+    </script>
+</body>
+</html>
