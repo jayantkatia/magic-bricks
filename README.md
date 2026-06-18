@@ -7,7 +7,8 @@ An interactive map visualization of MagicBricks real estate projects in Bangalor
 ✅ **Interactive Map** — Leaflet.js-based responsive map centered on Bangalore  
 ✅ **Location Accuracy** — 2,068 scraped projects with latitude/longitude coordinates  
 ✅ **Hotspot Clustering** — Automatic marker clustering to visualize project density by area  
-✅ **Search Functionality** — Filter projects by name or area in the sidebar  
+✅ **Search & Filters** — Filter by name, area, developer, price range, BHK, and unknown prices  
+✅ **Sortable Directory** — Sort by default order, price, or project name  
 ✅ **Project Details** — Click any marker to view:
    - Project name & location
    - Price range
@@ -16,6 +17,7 @@ An interactive map visualization of MagicBricks real estate projects in Bangalor
    - Direct link to MagicBricks listing  
 ✅ **Responsive Design** — Works on desktop and mobile browsers  
 ✅ **No Backend Needed** — Fully client-side; open the HTML file directly in a browser
+✅ **iPad Bundle** — `magicbricks-bangalore-bundle.html` embeds project data for easy transfer
 
 ## Files
 
@@ -25,6 +27,8 @@ An interactive map visualization of MagicBricks real estate projects in Bangalor
 - **projects_raw.json** — Raw MagicBricks API snapshot for debugging field/API changes
 - **geocode_cache.json** — Locality coordinate cache used by the scraper
 - **scraper.py** — Python stdlib scraper for MagicBricks project-card API
+- **build_bundle.py** — Builds `magicbricks-bangalore-bundle.html` with embedded project data
+- **magicbricks-bangalore-bundle.html** — Single HTML file for AirDrop/Files transfer to iPad
 
 ## Quick Start
 
@@ -41,6 +45,15 @@ Run a simple HTTP server:
 cd /home/magic-bricks
 python3 -m http.server 8000
 # Then open: http://localhost:8000
+```
+
+### Option 3: iPad Transfer Bundle
+Open or AirDrop `magicbricks-bangalore-bundle.html` to the iPad. It embeds the current project data, so it does not need `projects.csv` beside it. The map tiles, Leaflet libraries, and MagicBricks links still need internet access.
+
+To rebuild the bundle after refreshing data:
+
+```bash
+python3 build_bundle.py
 ```
 
 **Python 2:**
@@ -64,16 +77,20 @@ http-server
 3. **Click Markers** — Click any project pin to see:
    - All project details in a popup
    - "View on MagicBricks →" link (opens MagicBricks listing in new tab)
-4. **Search Projects** — Use the sidebar search box to filter by project name or area
-5. **Navigate** — Use map controls to zoom, pan, and explore different areas
+4. **Search Projects** — Use the sidebar search box to filter by project name, area, or developer
+5. **Filter Projects** — Enter min/max price in lakhs, select BHK chips, choose whether to include unknown prices, and sort the list
+6. **Navigate** — Use map controls to zoom, pan, and explore different areas
 
 ## Data
 
 The CSV contains 2,068 real MagicBricks Bangalore projects scraped from the current MagicBricks new-project feed:
 - **Locations**: Whitefield, Hoskote, Sarjapur Road, Thanisandra, Yelahanka, Electronic City, Gunjur, and more
-- **Price Range**: ₹79 Lac to ₹3.86 Cr
+- **Price Range**: Parsed from MagicBricks Lac/Cr ranges where available
 - **BHK Options**: 1 BHK to 4+ BHK
 - **Accuracy**: Coordinates use project-card coordinates when available, known Bangalore locality coordinates next, and Bangalore-center fallback for unmatched localities
+
+### Why some prices are "Call for price"
+MagicBricks frequently returns `showPriceRange: "Call For Price"` while also returning `minPriceDesc` and `maxPriceDesc` as `0`. Older output showed those rows as `₹0`. The app now treats those rows as unknown and displays `Call for price`; numeric price filters exclude them unless `Include unknown prices` is checked.
 
 ### Sample Projects
 | Project | Location | Price | BHK |

@@ -78,6 +78,110 @@
             border-color: #667eea;
             box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
         }
+
+        #filters {
+            padding: 12px 15px;
+            border-bottom: 1px solid #eee;
+            background: #fafafa;
+        }
+
+        .filter-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .filter-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .filter-field label,
+        .filter-group-label {
+            font-size: 0.78em;
+            font-weight: 600;
+            color: #555;
+        }
+
+        .filter-field input,
+        .filter-field select {
+            width: 100%;
+            padding: 8px 9px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            font-size: 0.9em;
+        }
+
+        .filter-field input:focus,
+        .filter-field select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 4px rgba(102, 126, 234, 0.25);
+        }
+
+        #bhkFilters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin: 6px 0 10px;
+        }
+
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 6px 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background: white;
+            font-size: 0.82em;
+            color: #444;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .filter-chip input {
+            accent-color: #667eea;
+        }
+
+        .filter-options {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .filter-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: #555;
+            font-size: 0.85em;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .filter-toggle input {
+            accent-color: #667eea;
+        }
+
+        #resetFilters {
+            border: 1px solid #d8d8d8;
+            border-radius: 6px;
+            background: white;
+            color: #555;
+            cursor: pointer;
+            font-weight: 600;
+            padding: 7px 10px;
+        }
+
+        #resetFilters:hover {
+            border-color: #667eea;
+            color: #667eea;
+        }
         
         #projects-list {
             flex: 1;
@@ -123,6 +227,12 @@
             font-size: 0.85em;
             color: #764ba2;
             font-weight: 500;
+        }
+
+        .project-meta {
+            font-size: 0.8em;
+            color: #777;
+            margin-top: 3px;
         }
         
         #stats {
@@ -198,6 +308,16 @@
             #sidebar-header h1 {
                 font-size: 1.2em;
             }
+
+            #search-box,
+            #filters {
+                padding: 10px 12px;
+            }
+
+            .filter-row {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
         }
         
         .info-box {
@@ -229,7 +349,44 @@
             </div>
             
             <div id="search-box">
-                <input type="text" id="searchInput" placeholder="Search projects by name or area...">
+                <input type="text" id="searchInput" placeholder="Search name, area, or developer...">
+            </div>
+
+            <div id="filters">
+                <div class="filter-row">
+                    <div class="filter-field">
+                        <label for="minPriceInput">Min price (Lac)</label>
+                        <input type="number" id="minPriceInput" min="0" step="1" inputmode="numeric" placeholder="Any">
+                    </div>
+                    <div class="filter-field">
+                        <label for="maxPriceInput">Max price (Lac)</label>
+                        <input type="number" id="maxPriceInput" min="0" step="1" inputmode="numeric" placeholder="Any">
+                    </div>
+                </div>
+
+                <div class="filter-row">
+                    <div class="filter-field">
+                        <label for="sortSelect">Sort</label>
+                        <select id="sortSelect">
+                            <option value="default">Default order</option>
+                            <option value="price-asc">Price: low to high</option>
+                            <option value="price-desc">Price: high to low</option>
+                            <option value="name">Name</option>
+                        </select>
+                    </div>
+                    <div class="filter-field">
+                        <span class="filter-group-label">BHK</span>
+                        <div id="bhkFilters"></div>
+                    </div>
+                </div>
+
+                <div class="filter-options">
+                    <label class="filter-toggle">
+                        <input type="checkbox" id="includeUnknownPrices">
+                        Include unknown prices
+                    </label>
+                    <button type="button" id="resetFilters">Reset</button>
+                </div>
             </div>
             
             <div id="projects-list"></div>
@@ -247,35 +404,39 @@
     <script src="https://unpkg.com/leaflet.markercluster@1.5.0/dist/leaflet.markercluster.js"></script>
     
     <script>
-        // Global variables
         let map;
         let markers = [];
         let markerClusterGroup;
         let projectsData = [];
+        let filteredProjects = [];
         let projectMarkers = {}; // Map stable project key to marker
-        
-        // Initialize map
+
+        const filterState = {
+            search: '',
+            minPrice: null,
+            maxPrice: null,
+            bhks: new Set(),
+            includeUnknownPrices: false,
+            sort: 'default'
+        };
+
         function initMap() {
-            // Bangalore center coordinates
             const bangalore = [12.9716, 77.5946];
             
             map = L.map('map').setView(bangalore, 11);
             
-            // Add tile layer
             L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
                 attribution: '© OpenStreetMap contributors',
                 maxZoom: 19,
                 minZoom: 10
             }).addTo(map);
             
-            // Initialize marker cluster group
             markerClusterGroup = L.markerClusterGroup({
                 maxClusterRadius: 50
             });
             map.addLayer(markerClusterGroup);
         }
         
-        // Parse CSV data
         function parseCSV(csvText) {
             const lines = csvText.trim().split(/\r?\n/);
             const headers = parseCSVLine(lines[0]);
@@ -320,6 +481,79 @@
             return values;
         }
 
+        function normalizeProject(project, index) {
+            const price = parsePrice(project.price);
+            const bhkValues = parseBhkValues(project.bhk);
+            return {
+                ...project,
+                _index: index,
+                _key: projectKey(project, index),
+                _priceDisplay: price.display,
+                _priceMinLakh: price.minLakh,
+                _priceMaxLakh: price.maxLakh,
+                _priceUnknown: price.unknown,
+                _bhkValues: bhkValues,
+                _searchText: [
+                    project.name,
+                    project.location,
+                    project.developer
+                ].join(' ').toLowerCase()
+            };
+        }
+
+        function parsePrice(value) {
+            const original = String(value || '').trim();
+            const compact = original.replace(/\s+/g, ' ').toLowerCase();
+
+            if (!compact || compact === '0' || compact === '₹0' || compact.includes('call for price') || compact.includes('price on request')) {
+                return {
+                    display: 'Call for price',
+                    minLakh: null,
+                    maxLakh: null,
+                    unknown: true
+                };
+            }
+
+            const amounts = [];
+            const priceRegex = /([\d,.]+)\s*(cr|crore|lac|lakh)?/gi;
+            let match;
+
+            while ((match = priceRegex.exec(original)) !== null) {
+                const number = Number(match[1].replace(/,/g, ''));
+                if (!Number.isFinite(number) || number <= 0) {
+                    continue;
+                }
+
+                const unit = (match[2] || '').toLowerCase();
+                amounts.push(unit === 'cr' || unit === 'crore' ? number * 100 : number);
+            }
+
+            if (!amounts.length) {
+                return {
+                    display: original || 'Call for price',
+                    minLakh: null,
+                    maxLakh: null,
+                    unknown: true
+                };
+            }
+
+            return {
+                display: original,
+                minLakh: Math.min(...amounts),
+                maxLakh: Math.max(...amounts),
+                unknown: false
+            };
+        }
+
+        function parseBhkValues(value) {
+            return Array.from(new Set(
+                String(value || '')
+                    .match(/\d+/g)
+                    ?.map(Number)
+                    .filter((number) => number > 0 && number < 20) || []
+            )).sort((a, b) => a - b);
+        }
+
         function escapeHTML(value) {
             return String(value || '').replace(/[&<>"']/g, (char) => ({
                 '&': '&amp;',
@@ -334,17 +568,20 @@
             return project.project_id || project.magicbricks_url || `${project.name}-${project.location}-${index}`;
         }
         
-        // Load CSV data
         async function loadProjects() {
             try {
-                const response = await fetch('projects.csv');
-                if (!response.ok) throw new Error('Failed to load projects.csv');
-                const csvText = await response.text();
-                projectsData = parseCSV(csvText);
+                if (Array.isArray(window.EMBEDDED_PROJECTS)) {
+                    projectsData = window.EMBEDDED_PROJECTS.map(normalizeProject);
+                } else {
+                    const response = await fetch('projects.csv');
+                    if (!response.ok) throw new Error('Failed to load projects.csv');
+                    const csvText = await response.text();
+                    projectsData = parseCSV(csvText).map(normalizeProject);
+                }
+
                 console.log(`Loaded ${projectsData.length} projects`);
-                addProjectsToMap();
-                populateProjectsList();
-                updateStats();
+                buildBhkFilters();
+                applyFilters();
             } catch (error) {
                 console.error('Error loading projects:', error);
                 document.getElementById('projects-list').innerHTML = 
@@ -354,20 +591,106 @@
                     '</div>';
             }
         }
-        
-        // Add projects to map as markers
-        function addProjectsToMap() {
+
+        function buildBhkFilters() {
+            const bhkFilters = document.getElementById('bhkFilters');
+            const values = Array.from(new Set(projectsData.flatMap((project) => project._bhkValues))).sort((a, b) => a - b);
+
+            bhkFilters.innerHTML = values.map((value) => `
+                <label class="filter-chip">
+                    <input type="checkbox" value="${value}">
+                    ${value} BHK
+                </label>
+            `).join('');
+
+            bhkFilters.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
+                checkbox.addEventListener('change', () => {
+                    const value = Number(checkbox.value);
+                    if (checkbox.checked) {
+                        filterState.bhks.add(value);
+                    } else {
+                        filterState.bhks.delete(value);
+                    }
+                    applyFilters();
+                });
+            });
+        }
+
+        function updateFilterState() {
+            const minPrice = Number(document.getElementById('minPriceInput').value);
+            const maxPrice = Number(document.getElementById('maxPriceInput').value);
+
+            filterState.search = document.getElementById('searchInput').value.trim().toLowerCase();
+            filterState.minPrice = Number.isFinite(minPrice) && minPrice > 0 ? minPrice : null;
+            filterState.maxPrice = Number.isFinite(maxPrice) && maxPrice > 0 ? maxPrice : null;
+            filterState.includeUnknownPrices = document.getElementById('includeUnknownPrices').checked;
+            filterState.sort = document.getElementById('sortSelect').value;
+        }
+
+        function applyFilters() {
+            updateFilterState();
+
+            filteredProjects = projectsData.filter((project) => {
+                if (filterState.search && !project._searchText.includes(filterState.search)) {
+                    return false;
+                }
+
+                if (filterState.bhks.size && !project._bhkValues.some((value) => filterState.bhks.has(value))) {
+                    return false;
+                }
+
+                const hasPriceFilter = filterState.minPrice !== null || filterState.maxPrice !== null;
+                if (hasPriceFilter) {
+                    if (project._priceUnknown) {
+                        return filterState.includeUnknownPrices;
+                    }
+
+                    if (filterState.minPrice !== null && project._priceMaxLakh < filterState.minPrice) {
+                        return false;
+                    }
+
+                    if (filterState.maxPrice !== null && project._priceMinLakh > filterState.maxPrice) {
+                        return false;
+                    }
+                }
+
+                return true;
+            });
+
+            sortProjects(filteredProjects);
+            addProjectsToMap(filteredProjects);
+            populateProjectsList(filteredProjects);
+            updateStats();
+        }
+
+        function sortProjects(projects) {
+            if (filterState.sort === 'name') {
+                projects.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+            } else if (filterState.sort === 'price-asc') {
+                projects.sort((a, b) => priceSortValue(a, Number.POSITIVE_INFINITY) - priceSortValue(b, Number.POSITIVE_INFINITY));
+            } else if (filterState.sort === 'price-desc') {
+                projects.sort((a, b) => priceSortValue(b, Number.NEGATIVE_INFINITY) - priceSortValue(a, Number.NEGATIVE_INFINITY));
+            } else {
+                projects.sort((a, b) => a._index - b._index);
+            }
+        }
+
+        function priceSortValue(project, fallback) {
+            return project._priceUnknown ? fallback : project._priceMinLakh;
+        }
+
+        function addProjectsToMap(projects) {
             projectMarkers = {};
             markers = [];
             
             markerClusterGroup.clearLayers();
             
-            projectsData.forEach((project, index) => {
+            projects.forEach((project) => {
                 const lat = parseFloat(project.latitude);
                 const lon = parseFloat(project.longitude);
                 
                 if (!isNaN(lat) && !isNaN(lon)) {
-                    const key = projectKey(project, index);
+                    const key = project._key;
                     const marker = L.marker([lat, lon], {
                         title: project.name
                     });
@@ -387,7 +710,7 @@
                         </div>
                         <div class="popup-detail">
                             <span class="popup-label">💰 Price:</span>
-                            <span class="popup-value">${escapeHTML(project.price)}</span>
+                            <span class="popup-value">${escapeHTML(project._priceDisplay)}</span>
                         </div>
                         ${areaDetail}
                         <div class="popup-detail">
@@ -407,7 +730,6 @@
                     
                     marker.bindPopup(popupContent);
                     
-                    // On marker click, highlight in sidebar
                     marker.on('click', function() {
                         highlightProjectInSidebar(key);
                     });
@@ -419,28 +741,31 @@
             });
         }
         
-        // Populate projects list in sidebar
-        function populateProjectsList() {
+        function populateProjectsList(projects) {
             const list = document.getElementById('projects-list');
             list.innerHTML = '';
+
+            if (!projects.length) {
+                list.innerHTML = '<div class="info-box" style="text-align: center;">No projects match these filters.</div>';
+                return;
+            }
             
-            projectsData.forEach((project, index) => {
-                const key = projectKey(project, index);
+            projects.forEach((project) => {
+                const key = project._key;
                 const div = document.createElement('div');
                 div.className = 'project-item';
                 div.dataset.projectKey = key;
                 div.innerHTML = `
                     <div class="project-name">${escapeHTML(project.name)}</div>
                     <div class="project-location">📍 ${escapeHTML(project.location)}</div>
-                    <div class="project-price">${escapeHTML(project.price)}</div>
+                    <div class="project-price">${escapeHTML(project._priceDisplay)}</div>
                     ${project.area ? `<div class="project-location">📐 ${escapeHTML(project.area)}</div>` : ''}
+                    <div class="project-meta">${escapeHTML(project.bhk)} • ${escapeHTML(project.developer)}</div>
                 `;
                 
                 div.addEventListener('click', () => {
-                    // Scroll to project (for sidebar)
                     highlightProjectInSidebar(key);
                     
-                    // Pan and zoom to marker
                     const marker = projectMarkers[key];
                     if (marker) {
                         map.setView(marker.getLatLng(), 14);
@@ -452,7 +777,6 @@
             });
         }
         
-        // Highlight project in sidebar
         function highlightProjectInSidebar(key) {
             document.querySelectorAll('.project-item').forEach(item => {
                 item.classList.remove('active');
@@ -464,35 +788,39 @@
                 item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             }
         }
-        
-        // Search functionality
-        document.getElementById('searchInput').addEventListener('input', (e) => {
-            const searchTerm = e.target.value.toLowerCase();
-            const projectItems = document.querySelectorAll('.project-item');
-            let visibleCount = 0;
-            
-            projectItems.forEach(item => {
-                const text = item.textContent.toLowerCase();
-                if (text.includes(searchTerm)) {
-                    item.style.display = 'block';
-                    visibleCount++;
-                } else {
-                    item.style.display = 'none';
-                }
-            });
-            
-            document.getElementById('stats').textContent = 
-                `${visibleCount} of ${projectsData.length} projects shown`;
-        });
-        
-        // Update statistics
+
         function updateStats() {
-            document.getElementById('projectCount').textContent = projectsData.length;
+            const unknownCount = filteredProjects.filter((project) => project._priceUnknown).length;
+            document.getElementById('stats').innerHTML = 
+                `<strong id="projectCount">${filteredProjects.length}</strong> of ${projectsData.length} projects shown` +
+                ` • ${unknownCount} call for price`;
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('minPriceInput').value = '';
+            document.getElementById('maxPriceInput').value = '';
+            document.getElementById('sortSelect').value = 'default';
+            document.getElementById('includeUnknownPrices').checked = false;
+            document.querySelectorAll('#bhkFilters input[type="checkbox"]').forEach((checkbox) => {
+                checkbox.checked = false;
+            });
+            filterState.bhks.clear();
+            applyFilters();
+        }
+
+        function bindFilterEvents() {
+            document.getElementById('searchInput').addEventListener('input', applyFilters);
+            document.getElementById('minPriceInput').addEventListener('input', applyFilters);
+            document.getElementById('maxPriceInput').addEventListener('input', applyFilters);
+            document.getElementById('sortSelect').addEventListener('change', applyFilters);
+            document.getElementById('includeUnknownPrices').addEventListener('change', applyFilters);
+            document.getElementById('resetFilters').addEventListener('click', resetFilters);
         }
         
-        // Initialize on page load
         document.addEventListener('DOMContentLoaded', () => {
             initMap();
+            bindFilterEvents();
             loadProjects();
         });
     </script>

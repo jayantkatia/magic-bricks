@@ -208,8 +208,13 @@ def normalize_url(value):
 
 def normalize_price(card):
     show_range = clean_text(card.get("showPriceRange"))
+    if show_range.lower() in {"call for price", "price on request", "0"}:
+        return "Call for price"
+
     if show_range and "," in show_range:
         low, high = [clean_text(part) for part in show_range.split(",", 1)]
+        if low in {"0", ""} and high in {"0", ""}:
+            return "Call for price"
         if low and high and low != high:
             return f"₹{low} - ₹{high}"
         if low:
@@ -217,10 +222,13 @@ def normalize_price(card):
 
     low = clean_text(card.get("minPriceDesc"))
     high = clean_text(card.get("maxPriceDesc"))
+    if low in {"0", ""} and high in {"0", ""}:
+        return "Call for price"
     if low and high and low != high:
         return f"₹{low} - ₹{high}"
     if low or high:
-        return f"₹{low or high}"
+        price = low or high
+        return "Call for price" if price == "0" else f"₹{price}"
     return "Call for price"
 
 
